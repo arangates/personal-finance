@@ -1,0 +1,3 @@
+{
+  "extends": "@personal-finance/config/tsconfig.base.json"
+}

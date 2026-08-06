@@ -1,0 +1,24 @@
+{
+  "name": "@personal-finance/auth",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    },
+    "./*": {
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {},
+  "dependencies": {
+    "@personal-finance/db": "workspace:*",
+    "@personal-finance/env": "workspace:*",
+    "better-auth": "catalog:",
+    "dotenv": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@personal-finance/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

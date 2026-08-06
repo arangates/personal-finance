@@ -1,0 +1,27 @@
+{
+  "name": "@personal-finance/api",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    },
+    "./*": {
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {},
+  "dependencies": {
+    "@personal-finance/auth": "workspace:*",
+    "@personal-finance/db": "workspace:*",
+    "@personal-finance/env": "workspace:*",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "dotenv": "catalog:",
+    "next": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@personal-finance/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

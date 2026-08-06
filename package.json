@@ -1,0 +1,33 @@
+{
+  "name": "personal-finance",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "check-types": "turbo run check-types",
+    "dev:web": "turbo run dev -F web",
+    "db:push": "turbo run db:push -F @personal-finance/db",
+    "db:studio": "turbo run db:studio -F @personal-finance/db",
+    "db:generate": "turbo run db:generate -F @personal-finance/db",
+    "db:migrate": "turbo run db:migrate -F @personal-finance/db",
+    "check": "biome check --write ."
+  },
+  "dependencies": {
+    "@personal-finance/env": "workspace:*",
+    "dotenv": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.6",
+    "@personal-finance/config": "workspace:*",
+    "@types/node": "^22.20.1",
+    "turbo": "^2.10.7",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@11.17.0"
+}
