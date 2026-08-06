@@ -5,8 +5,17 @@
     ".": {
       "default": "./src/index.ts"
     },
-    "./*": {
-      "default": "./src/*.ts"
+    "./schema": {
+      "default": "./schema.ts"
+    },
+    "./schema/*": {
+      "default": "./src/schema/*.ts"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "schema": ["./schema.ts"],
+      "schema/*": ["./src/schema/*.ts"]
     }
   },
   "scripts": {
