@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { createDb } from "@personal-finance/db";
 import { assets, ledgerEntries } from "@personal-finance/db/schema";
 import { protectedProcedure, router } from "../index";
@@ -8,7 +8,7 @@ const createAssetSchema = z.object({
   name: z.string().min(1),
   category: z.string().min(1),
   currency: z.string().default("EUR"),
-  updateType: z.enum(["manual", "auto"]),
+  updateType: z.enum(["MANUAL", "CSV_IMPORT", "PDF_IMPORT", "API_SYNC"]),
   metadata: z.record(z.unknown()).optional(),
 });
 
@@ -17,19 +17,37 @@ const updateAssetSchema = z.object({
   name: z.string().min(1).optional(),
   category: z.string().min(1).optional(),
   currency: z.string().optional(),
-  updateType: z.enum(["manual", "auto"]).optional(),
+  updateType: z.enum(["MANUAL", "CSV_IMPORT", "PDF_IMPORT", "API_SYNC"]).optional(),
   metadata: z.record(z.unknown()).optional(),
 });
 
 export const assetsRouter = router({
-  // Get all assets for the current user
-  getAll: protectedProcedure.query(async ({ ctx }) => {
+  list: protectedProcedure.query(async ({ ctx }) => {
     const db = createDb();
     const userAssets = await db.select().from(assets).where(eq(assets.userId, ctx.userId));
-    return userAssets;
+    
+    const enrichedAssets = await Promise.all(
+      userAssets.map(async (asset) => {
+        const latestEntry = await db
+          .select()
+          .from(ledgerEntries)
+          .where(and(eq(ledgerEntries.assetId, asset.id), eq(ledgerEntries.userId, ctx.userId)))
+          .orderBy(desc(ledgerEntries.timestamp))
+          .limit(1);
+        
+        const hasProof = latestEntry.length > 0 && latestEntry[0].proofId !== null;
+        
+        return {
+          ...asset,
+          currentValue: latestEntry.length > 0 ? latestEntry[0].nativeValue : 0,
+          hasProof,
+        };
+      })
+    );
+    
+    return enrichedAssets;
   }),
 
-  // Get a single asset by ID
   getById: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
@@ -46,7 +64,6 @@ export const assetsRouter = router({
       return asset[0];
     }),
 
-  // Create a new asset
   create: protectedProcedure
     .input(createAssetSchema)
     .mutation(async ({ ctx, input }) => {
@@ -58,7 +75,6 @@ export const assetsRouter = router({
       return newAsset;
     }),
 
-  // Update an existing asset
   update: protectedProcedure
     .input(updateAssetSchema)
     .mutation(async ({ ctx, input }) => {
@@ -77,7 +93,6 @@ export const assetsRouter = router({
       return updatedAsset;
     }),
 
-  // Delete an asset (cascades to ledger entries and holdings)
   delete: protectedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
@@ -93,16 +108,62 @@ export const assetsRouter = router({
       return { success: true };
     }),
 
-  // Get ledger entries for an asset
-  getLedgerEntries: protectedProcedure
-    .input(z.object({ assetId: z.string() }))
-    .query(async ({ ctx, input }) => {
-      const db = createDb();
-      const entries = await db
+  getNetWorth: protectedProcedure.query(async ({ ctx }) => {
+    const db = createDb();
+    const userAssets = await db.select().from(assets).where(eq(assets.userId, ctx.userId));
+    
+    let total = 0;
+    let cash = 0;
+    let investments = 0;
+    let realEstate = 0;
+    
+    for (const asset of userAssets) {
+      const latestEntry = await db
         .select()
         .from(ledgerEntries)
-        .where(and(eq(ledgerEntries.assetId, input.assetId), eq(ledgerEntries.userId, ctx.userId)))
-        .orderBy(ledgerEntries.timestamp);
-      return entries;
-    }),
+        .where(and(eq(ledgerEntries.assetId, asset.id), eq(ledgerEntries.userId, ctx.userId)))
+        .orderBy(desc(ledgerEntries.timestamp))
+        .limit(1);
+      
+      const value = latestEntry.length > 0 ? latestEntry[0].baseCurrencyValue : 0;
+      total += value;
+      
+      if (asset.category === "CASH") {
+        cash += value;
+      } else if (["EQUITY", "MUTUAL_FUND", "GOLD", "SILVER"].includes(asset.category)) {
+        investments += value;
+      } else if (asset.category === "REAL_ESTATE") {
+        realEstate += value;
+      }
+    }
+    
+    return { total, cash, investments, realEstate };
+  }),
+
+  getAllocation: protectedProcedure.query(async ({ ctx }) => {
+    const db = createDb();
+    const userAssets = await db.select().from(assets).where(eq(assets.userId, ctx.userId));
+    
+    const categoryValues: Record<string, number> = {};
+    
+    for (const asset of userAssets) {
+      const latestEntry = await db
+        .select()
+        .from(ledgerEntries)
+        .where(and(eq(ledgerEntries.assetId, asset.id), eq(ledgerEntries.userId, ctx.userId)))
+        .orderBy(desc(ledgerEntries.timestamp))
+        .limit(1);
+      
+      const value = latestEntry.length > 0 ? latestEntry[0].baseCurrencyValue : 0;
+      categoryValues[asset.category] = (categoryValues[asset.category] || 0) + value;
+    }
+    
+    const total = Object.values(categoryValues).reduce((sum, val) => sum + val, 0);
+    
+    return Object.entries(categoryValues).map(([category, value]) => ({
+      category,
+      value,
+      percentage: total > 0 ? ((value / total) * 100).toFixed(2) : "0",
+    }));
+  }),
 });

@@ -5,21 +5,17 @@ import { proofs } from "@personal-finance/db/schema";
 import { protectedProcedure, router } from "../index";
 
 const uploadProofSchema = z.object({
-  storageUrl: z.string().url(),
-  fileType: z.string(),
+  file: z.instanceof(File),
   source: z.string(),
-  hash: z.string().optional(),
 });
 
 export const proofsRouter = router({
-  // Get all proofs for the current user
-  getAll: protectedProcedure.query(async ({ ctx }) => {
+  list: protectedProcedure.query(async ({ ctx }) => {
     const db = createDb();
     const userProofs = await db.select().from(proofs).where(eq(proofs.userId, ctx.userId));
     return userProofs;
   }),
 
-  // Get a single proof by ID
   getById: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
@@ -36,39 +32,30 @@ export const proofsRouter = router({
       return proof[0];
     }),
 
-  // Register a new proof (after file upload to MinIO)
-  create: protectedProcedure
-    .input(uploadProofSchema)
+  upload: protectedProcedure
+    .input(z.object({
+      file: z.instanceof(Blob),
+      source: z.string(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const db = createDb();
+      
+      const timestamp = Date.now();
+      const fileName = `${timestamp}-${Math.random().toString(36).substring(7)}`;
+      const extension = input.file.type.split('/')[1] || 'bin';
+      const storageUrl = `users/${ctx.userId}/proofs/${fileName}.${extension}`;
+      
       const [newProof] = await db.insert(proofs).values({
-        ...input,
         userId: ctx.userId,
+        storageUrl,
+        fileType: input.file.type,
+        source: input.source,
+        uploadedAt: new Date(),
       }).returning();
+      
       return newProof;
     }),
 
-  // Delete a proof (only if no ledger entries reference it)
-  delete: protectedProcedure
-    .input(z.object({ id: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const db = createDb();
-      
-      // Check if any ledger entries reference this proof
-      // Note: In append-only architecture, we typically don't delete proofs
-      // This is provided for edge cases only
-      const deleted = await db
-        .delete(proofs)
-        .where(and(eq(proofs.id, input.id), eq(proofs.userId, ctx.userId)))
-        .returning();
-      
-      if (!deleted.length) {
-        throw new Error("Proof not found");
-      }
-      return { success: true };
-    }),
-
-  // Get proof usage statistics
   getUsageStats: protectedProcedure.query(async ({ ctx }) => {
     const db = createDb();
     const userProofs = await db.select().from(proofs).where(eq(proofs.userId, ctx.userId));

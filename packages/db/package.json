@@ -6,16 +6,12 @@
       "default": "./src/index.ts"
     },
     "./schema": {
-      "default": "./schema.ts"
-    },
-    "./schema/*": {
-      "default": "./src/schema/*.ts"
+      "default": "./src/schema/index.ts"
     }
   },
   "typesVersions": {
     "*": {
-      "schema": ["./schema.ts"],
-      "schema/*": ["./src/schema/*.ts"]
+      "schema": ["./src/schema/index.ts"]
     }
   },
   "scripts": {
