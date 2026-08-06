@@ -1,4 +1,9 @@
-import { protectedProcedure, publicProcedure, router } from "../index";
+import { router } from "../index";
+import { assetsRouter } from "./assets";
+import { ledgerRouter } from "./ledger";
+import { proofsRouter } from "./proofs";
+import { holdingsRouter } from "./holdings";
+import { fixedDepositsRouter } from "./fixed-deposits";
 
 export const appRouter = router({
   healthCheck: publicProcedure.query(() => {
@@ -10,5 +15,10 @@ export const appRouter = router({
       user: ctx.session.user,
     };
   }),
+  assets: assetsRouter,
+  ledger: ledgerRouter,
+  proofs: proofsRouter,
+  holdings: holdingsRouter,
+  fixedDeposits: fixedDepositsRouter,
 });
 export type AppRouter = typeof appRouter;
